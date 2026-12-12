@@ -142,7 +142,10 @@ class RecordTest(CacheTestCase):
                 **dict.fromkeys(BASE, sha("b")),
             },
         )
-        code, out, _ = self.record()
+        # Provenance falls back to GITHUB_REPOSITORY, which a fork's CI sets to
+        # the fork, so pin it to the default this test expects.
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "ROCm/TheRock"}):
+            code, out, _ = self.record()
         self.assertEqual(code, 0)
         self.assertIn("5 added", out)
         entries = self.index()["entries"]
