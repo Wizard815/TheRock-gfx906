@@ -48,8 +48,9 @@ if [ ! -d .venv ]; then
     python3 -m venv .venv
     .venv/bin/pip install --upgrade pip
 fi
-# Every run: requirements.txt changes with upstream merges (boto3 for
-# fetch_sources.py's DVC step, for one), and an old venv would miss them.
+# Every run: requirements.txt changes with upstream merges, for example
+# boto3 for the DVC step of fetch_sources.py, and an old venv would miss them.
+# No single quotes in this block: it is one single-quoted bash -c string.
 .venv/bin/pip install -q -r requirements.txt
 source .venv/bin/activate
 
