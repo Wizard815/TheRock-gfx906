@@ -28,7 +28,7 @@ COPY install_pinned_patchelf.sh install_patchelf.sh install_ccache.sh \
      build_manylinux_x86_64.Dockerfile /tmp/inst/
 RUN cd /tmp/inst \
     && env INSTALL_PREFIX=/usr/local ./install_pinned_patchelf.sh \
-    && ./install_ccache.sh 4.11.2 \
+    && ./install_ccache.sh 4.12.1 \
     && rm -rf /tmp/inst
 RUN git config --system --add safe.directory '*'
 EOF
