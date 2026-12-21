@@ -8,6 +8,9 @@
 #   JOBS=8 ./build-gfx906-docker.sh     # more parallelism (needs more RAM)
 #   ./build-gfx906-docker.sh shell      # interactive shell in the build env
 #
+# amd-llvm needs CMake >= 3.31 (Ubuntu 24.04 ships 3.28), so the builder
+# installs upstream's pinned CMake (same version as build_manylinux_x86_64).
+#
 # Needs ~250GB free here and ~4-8GB RAM per job. Output: build/dist/rocm/ and
 # build/archives/rocm-gfx906-<version>.tar.xz.
 set -euo pipefail
@@ -20,15 +23,17 @@ docker build -t "$IMAGE" -f - "$SRC/dockerfiles" <<'EOF'
 FROM ubuntu:24.04
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        gfortran git ninja-build cmake g++ pkg-config xxd automake libtool \
+        gfortran git ninja-build g++ pkg-config xxd automake libtool \
         python3-venv python3-dev libegl1-mesa-dev texinfo bison flex \
         curl make ca-certificates xz-utils jq patch \
     && rm -rf /var/lib/apt/lists/*
-COPY install_pinned_patchelf.sh install_patchelf.sh install_ccache.sh \
+COPY install_pinned_patchelf.sh install_patchelf.sh install_ccache.sh install_cmake.sh \
      build_manylinux_x86_64.Dockerfile /tmp/inst/
 RUN cd /tmp/inst \
     && env INSTALL_PREFIX=/usr/local ./install_pinned_patchelf.sh \
     && ./install_ccache.sh 4.12.1 \
+    && ./install_cmake.sh 3.31.12 \
+    && for t in cmake ctest cpack; do ln -sf /usr/local/therock-tools/bin/$t /usr/bin/$t; done \
     && rm -rf /tmp/inst
 RUN git config --system --add safe.directory '*'
 EOF
