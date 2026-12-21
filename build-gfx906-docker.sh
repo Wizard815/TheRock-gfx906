@@ -47,8 +47,10 @@ exec docker run --rm "${tty[@]}" \
 if [ ! -d .venv ]; then
     python3 -m venv .venv
     .venv/bin/pip install --upgrade pip
-    .venv/bin/pip install -r requirements.txt
 fi
+# Every run: requirements.txt changes with upstream merges (boto3 for
+# fetch_sources.py's DVC step, for one), and an old venv would miss them.
+.venv/bin/pip install -q -r requirements.txt
 source .venv/bin/activate
 
 # First run only: submodules + patches. Re-running fetch_sources.py resets
