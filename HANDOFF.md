@@ -16,7 +16,7 @@ Fork of ROCm/TheRock that builds ROCm 10 for gfx906 only. It produces the SDK an
 
 1. Find out how the ww51 build ended, or run it: `JOBS=16 ./build-gfx906-docker.sh`. Needs about 250 GB free. The first build takes most of a day, and re-running resumes.
 2. Check the image: `rocminfo` must list `gfx906:sramecc+:xnack-` for each card, and `hipcc` must run. Note any register-spill warnings.
-3. Build mx-llama.cpp-Rocm10 on the new SDK and compare against the old one: `test-backend-ops -b ROCm0`, then `llama-bench` on a daily model.
+3. Build mx-llama.cpp-Rocm10 (`0f30951f8`, the last commit tested on hardware apart from docs) on the new SDK and compare against the old one: `test-backend-ops -b ROCm0`, then `llama-bench` on a daily model.
 4. If it is as fast or faster, publish new SDK and runtime images. If not, stay on the old images and write down why.
 
 ## Traps
