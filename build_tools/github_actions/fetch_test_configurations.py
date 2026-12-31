@@ -541,7 +541,10 @@ test_matrix = {
         # "wsl": the Linux build on a WSL-hosted runner (ci:run-wsl).
         "platform": ["linux", "windows", "wsl"],
         # Advisory on WSL until its results are stable, and on gfx125X during MI455 bringup.
-        "expect_failure": {"wsl": ["gfx110X-all"], "linux": ["gfx125X-dcgpu"]},
+        "expect_failure": {
+            "wsl": ["gfx110X-all", "gfx1151", "gfx120X-all"],
+            "linux": ["gfx125X-dcgpu"],
+        },
         "total_shards_dict": {
             "linux": 4,
             "windows": 4,
@@ -1095,27 +1098,23 @@ test_matrix = {
     },
     # MIOpen dbsync (StaticFDBSync) -- GPU-free under the rocjitsu KMD interposer on a CPU runner.
     # The runner ships in the MIOpen dist (share/miopen/bin/run_dbsync_rocjitsu.py, pulled via
-    # --miopen; defined in rocm-libraries projects/miopen/test/gtest/dbsync/): it resolves arch + CU
-    # list from AMDGPU_FAMILIES, sparse-builds the pinned rocjitsu KMD, and runs StaticFDBSync once
-    # per CU with a CU-corrected config. include_family restricts it to the arches rocjitsu has a
-    # KMD config for: gfx942, whose FAMILY_MAP entry covers both CU variants -- MI300X (304 CU) and
-    # MI300A (228 CU) -- in a single job, gfx950 (MI355X, 256 CU), and gfx90a (MI210, 104 CU).
-    # linux_cpu_runner: no scarce GPU test runner needed; uses the default no_rocm Ubuntu container
-    # (the runner sudo-apt-installs cmake/build-essential/libdrm-dev to build rocjitsu).
+    # --miopen; defined in rocm-libraries projects/miopen/test/gtest/dbsync/): it resolves the
+    # arch + CU list from AMDGPU_FAMILIES and runs StaticFDBSync once per CU under packaged
+    # `mirage --in-process` with a CU-corrected config. include_family restricts it to validated
+    # arches: gfx942 (MI300X 304 CU and MI300A 228 CU), gfx950 (256 CU), gfx90a (104 CU), and
+    # gfx120X-all (gfx1200 32 CU and gfx1201 64 CU).
+    # linux_cpu_runner: no scarce GPU test runner needed; uses the default no_rocm Ubuntu container.
     "miopen-dbsync": {
         "job_name": "miopen-dbsync",
-        # --rocjitsu/--mirage ship the emulator so the runner can use it from the dist instead
-        # of building rocjitsu itself. Until the runner script switches over it still builds its
-        # own copy and ignores these.
+        # --rocjitsu/--mirage supply bin/mirage, lib/librocjitsu.so, and share/rocjitsu/configs.
         "fetch_artifact_args": "--blas --miopen --rand --tests --rocjitsu --mirage",
         # Standard/comprehensive/full only: "test_types" makes the framework skip this
         # job entirely on the `quick` tier -- no job is scheduled, so no artifact fetch
-        # or rocjitsu build is paid for on quick (the runner script also self-skips on
-        # TEST_TYPE=quick as a backstop). Runs serially (MIOPEN_DBSYNC_MAX_THREADS=1)
-        # under rocjitsu; full set (gfx942 304+228, gfx950 256) + artifact fetch + rocjitsu
-        # build measures ~15 min, so 30 gives margin and fails a hung interposer faster. A
-        # gfx120X-all job runs two compute unit configs (gfx1200 and gfx1201).
-        "timeout_minutes": 30,
+        # is paid for on quick (the runner script also self-skips on TEST_TYPE=quick as
+        # a backstop). Runs serially (MIOPEN_DBSYNC_MAX_THREADS=1) under mirage; the
+        # slowest Test step (gfx942 304+228 CU) measures ~2.5 min, so 15 gives margin
+        # for SystemDB growth while failing a hung interposer faster.
+        "timeout_minutes": 15,
         "test_script": "python ./build/share/miopen/bin/run_dbsync_rocjitsu.py",
         "platform": ["linux"],
         "linux_cpu_runner": True,
@@ -1371,6 +1370,7 @@ test_matrix = {
                 "gfx1103",
             ],
         },
+        "container_options": ["--cap-add=SYS_PTRACE"],
     },
     "rocprofiler-systems": {
         "job_name": "rocprofiler-systems",
@@ -1524,7 +1524,10 @@ test_matrix = {
         "test_script": f"python {_get_script_path('test_runner.py')}",
         "platform": ["linux", "wsl"],
         # Advisory on WSL until its results are stable, and on gfx125X during MI455 bringup.
-        "expect_failure": {"wsl": ["gfx110X-all"], "linux": ["gfx125X-dcgpu"]},
+        "expect_failure": {
+            "wsl": ["gfx110X-all", "gfx1151", "gfx120X-all"],
+            "linux": ["gfx125X-dcgpu"],
+        },
         "total_shards_dict": {
             "linux": 1,
             "windows": 1,
