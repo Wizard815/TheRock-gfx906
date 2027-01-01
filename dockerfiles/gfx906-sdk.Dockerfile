@@ -3,20 +3,26 @@
 # running mx-llama.cpp / whisper.cpp against this ROCm build.
 #
 #   docker build -f dockerfiles/gfx906-sdk.Dockerfile \
-#     -t rocm10-gfx906:10.2-sdk build/archives
+#     --build-arg ROCM_TARBALL=rocm-gfx906-10.4.0.tar.xz \
+#     -t rocm10-gfx906:10.4-sdk build/archives
+#
+# nightly-gfx906-sdk.sh uses this file for AMD's nightly tarballs, which have no
+# top-level rocm/ directory: it sets ROCM_UNPACK_DIR=/opt/rocm/.
 #
 # The build context is build/archives, so only the tarball is sent to Docker.
 FROM ubuntu:24.04
 
-ARG ROCM_TARBALL=rocm-gfx906-10.2.0.tar.xz
+# The version comes from version.json, so it changes with upstream merges.
+ARG ROCM_TARBALL=rocm-gfx906-10.4.0.tar.xz
+ARG ROCM_UNPACK_DIR=/opt/
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates python3 libgfortran5 \
     && rm -rf /var/lib/apt/lists/*
 
-# ADD unpacks local tar archives; the tarball's top-level directory is rocm/.
-ADD ${ROCM_TARBALL} /opt/
+# ADD unpacks local tar archives. Our own tarball's top-level directory is rocm/.
+ADD ${ROCM_TARBALL} ${ROCM_UNPACK_DIR}
 
 ENV ROCM_PATH=/opt/rocm \
     HIP_PATH=/opt/rocm \
