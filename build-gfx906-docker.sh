@@ -11,6 +11,13 @@
 # amd-llvm needs CMake >= 3.31 (Ubuntu 24.04 ships 3.28), so the builder
 # installs upstream's pinned CMake (same version as build_manylinux_x86_64).
 #
+# After a git pull that moves the pinned sources, the next run fetches them again
+# and rebuilds. It stops if a submodule has uncommitted edits;
+# DISCARD_SOURCE_EDITS=1 drops them.
+#
+# To skip the build, nightly-gfx906-sdk.sh makes the same kind of SDK image from
+# AMD's nightly gfx906 tarball.
+#
 # Needs ~250GB free here and ~4-8GB RAM per job. Output: build/dist/rocm/ and
 # build/archives/rocm-gfx906-<version>.tar.xz.
 set -euo pipefail
@@ -47,6 +54,7 @@ fi
 
 exec docker run --rm "${tty[@]}" \
     -v "$SRC:/src" -w /src \
+    -e DISCARD_SOURCE_EDITS="${DISCARD_SOURCE_EDITS:-0}" \
     -e JOBS="$JOBS" -e CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" \
     "$IMAGE" bash -euo pipefail -c '
 if [ ! -d .venv ]; then
@@ -59,11 +67,32 @@ fi
 .venv/bin/pip install -q -r requirements.txt
 source .venv/bin/activate
 
-# First run only: submodules + patches. Re-running fetch_sources.py resets
-# every submodule, so it is skipped once sources exist.
-if [ ! -e .gfx906-sources-fetched ]; then
+# Fetch submodules + patches on the first run and whenever the pinned source
+# versions change, for example after a git pull. Otherwise skip it: it resets
+# every submodule.
+pins=$( { git ls-tree -r HEAD | grep "^160000"; git ls-tree -r HEAD patches; } | sha256sum | cut -d" " -f1)
+if [ "$(cat .gfx906-sources-fetched 2>/dev/null)" != "$pins" ]; then
+    # A fetch throws away uncommitted edits inside the submodules, so stop first.
+    dirty=$(git ls-tree -r HEAD | sed -n "s/^160000 commit [0-9a-f]*\t//p" | while read -r m; do
+        [ -e "$m/.git" ] || continue
+        [ -z "$(git -C "$m" status --porcelain --untracked-files=no --ignore-submodules)" ] || echo "  $m"
+    done)
+    if [ -n "$dirty" ] && [ "${DISCARD_SOURCE_EDITS:-0}" != 1 ]; then
+        echo "Source versions changed, but these submodules have uncommitted edits:" >&2
+        echo "$dirty" >&2
+        echo "Save them, or rerun with DISCARD_SOURCE_EDITS=1 to drop them." >&2
+        exit 1
+    fi
+    echo "Fetching sources (first run, or the pinned versions changed)"
+    rm -f .gfx906-sources-fetched
     python3 ./build_tools/fetch_sources.py
-    touch .gfx906-sources-fetched
+    # Not every stamp follows submodule contents. Dropping them makes every
+    # sub-project configure and build again; ccache keeps unchanged files cheap.
+    if [ -d build ]; then
+        find build -path "*/stamp/*.stamp" -delete
+        rm -f build/build.ninja
+    fi
+    echo "$pins" > .gfx906-sources-fetched
 fi
 
 # gfx906 compiler patches added after the first fetch: apply any not applied
